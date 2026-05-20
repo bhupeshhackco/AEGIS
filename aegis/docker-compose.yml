@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: aegis-postgres
+    environment:
+      POSTGRES_DB: aegis_db
+      POSTGRES_USER: aegis_user
+      POSTGRES_PASSWORD: changeme
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis_user -d aegis_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    build: .
+    container_name: aegis-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: stub
+      DB_URL: jdbc:postgresql://postgres:5432/aegis_db
+      DB_USERNAME: aegis_user
+      DB_PASSWORD: changeme
+      GATEWAY_API_KEY: dev-secret-key-change-me
+      WEBHOOK_SECRET: dev-hmac-secret-change-me
+      DOCKER_HOST: unix:///var/run/docker.sock
+      # SLACK_WEBHOOK_URL: https://hooks.slack.com/services/xxx
+      # PAGERDUTY_ROUTING_KEY: your-key
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: aegis-net
